@@ -6,7 +6,7 @@ For DCO sign-off, commit conventions, and code review process, see the organizat
 
 ## Prerequisites
 
-- Node.js 18+
+- Node.js 22.12 or later
 - npm
 - [reqstool](https://github.com/reqstool/reqstool-client) (`pipx install reqstool`)
 - [OpenSpec](https://github.com/Fission-AI/OpenSpec) (`npm install -g @fission-ai/openspec`)

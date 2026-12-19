@@ -1,47 +1,24 @@
-= reqstool TypeScript Tags
+= reqstool TypeScript tags
+:description: A CLI that reads @Requirements and @SVCs JSDoc tags in TypeScript code and writes the annotations.yml that reqstool reads.
 
-A CLI tool that scans TypeScript and JavaScript source files for reqstool annotation tags and generates an `annotations.yml` file for consumption by the reqstool CLI.
+reqstool-typescript-tags is a command-line tool that scans TypeScript code for `@Requirements` and `@SVCs` JSDoc tags and writes them to `annotations.yml`.
+It can also assemble your dataset, annotations and test results into a publishable npm package.
 
-== Features
+== Where it fits
 
-* *TypeScript and JavaScript support*: Scans `.ts`, `.tsx`, `.js`, `.jsx` files
-* *Annotation scanning*: Finds `@Requirements` and `@SVCs` tags in source and test code
-* *Generates annotations*: Creates an `annotations.yml` compatible with reqstool
-
-== Quick Start
-
-== Install
-
-[source,bash]
-----
-npm install --save-dev @reqstool/reqstool-typescript-tags
-----
-
-== Default Behavior
-
-The tool:
-
-1. Scans specified directories for annotation tags
-2. Generates an `annotations.yml` file at the specified output path
-
-== Minimal Setup
-
-[source]
-----
-my-project/
-├── package.json
-├── docs/
-│   └── reqstool/
-│       └── requirements.yml  (mandatory)
-├── src/
-└── tests/
-----
+reqstool links each requirement to the code that implements it and the tests that verify it.
+The tags are the TypeScript counterpart of the xref:reqstool-java-annotations::index.adoc[Java annotations] and the xref:reqstool-python-decorators::index.adoc[Python decorators].
+The xref:reqstool-client::index.adoc[reqstool client] reads the generated `annotations.yml`, your requirements and your JUnit XML test results, and reports what is done.
 
 == Prerequisites
 
-* Node.js
-* A `requirements.yml` file in the dataset directory
+* Node.js 22.12 or later, with npm
+* A dataset directory that contains `requirements.yml`
+* The xref:reqstool-client::installation.adoc[reqstool client] to check the result
 
-== License
+== Next steps
 
-MIT License.
+* xref:installation.adoc[Install the package]
+* xref:usage.adoc[Tag your code and generate annotations]
+* xref:configuration.adoc[Look up the options]
+* xref:reqstool::getting-started.adoc[Getting started]

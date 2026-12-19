@@ -2,7 +2,7 @@
 # For local development only. Published site: https://reqstool.github.io
 
 site:
-  title: Reqstool TypeScript Tags
+  title: reqstool TypeScript tags
   url: https://github.com/reqstool/reqstool-typescript-tags
   start_page: reqstool-typescript-tags::index.adoc
 

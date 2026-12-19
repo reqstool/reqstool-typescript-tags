@@ -1,28 +1,258 @@
-== Usage
+= Usage
+:description: Tag TypeScript code and tests, generate annotations.yml, match JUnit results and build a reqstool dataset package.
 
-=== Basic Usage
+This page takes a project from tagged code to a passing `reqstool status`.
+The project layout is:
 
-Add an npm script to your `package.json`:
+[source,text]
+----
+my-app/
+├── package.json
+├── vitest.config.ts
+├── docs/
+│   └── reqstool/
+│       ├── requirements.yml
+│       ├── software_verification_cases.yml
+│       └── reqstool_config.yml
+├── src/
+│   └── greeting.ts
+└── tests/
+    └── greeting.test.ts
+----
+
+== Write the dataset
+
+`docs/reqstool/requirements.yml` and `docs/reqstool/software_verification_cases.yml` describe what the code must do and how you verify it.
+They are plain YAML files that you write yourself.
+See xref:reqstool::files-and-directories.adoc[Files and directories] for the format.
+
+[source,yaml]
+----
+metadata:
+  urn: my-app
+  variant: microservice
+  title: My app
+
+requirements:
+  - id: REQ_001
+    title: Greeting
+    significance: shall
+    description: The app shall greet a user by name.
+    categories: ["functional-suitability"]
+    revision: 0.0.1
+----
+
+[source,yaml]
+----
+cases:
+  - id: SVC_001
+    requirement_ids: ["REQ_001"]
+    title: Greeting includes the name
+    verification: automated-test
+    revision: 0.0.1
+----
+
+== Tag code and tests
+
+Put a `@Requirements` JSDoc tag on the code that implements a requirement.
+Put a `@SVCs` tag on the test that verifies it.
+Separate several IDs with commas.
+
+[source,typescript]
+----
+/**
+ * @Requirements REQ_001
+ */
+export function greet(name: string): string {
+    return `Hello, ${name}`
+}
+----
+
+[source,typescript]
+----
+import { test, expect } from 'vitest'
+import { greet } from '../src/greeting.js'
+
+/**
+ * @SVCs SVC_001
+ */
+test('greet_returns_greeting', () => {
+    expect(greet('World')).toBe('Hello, World')
+})
+----
+
+The tool reads these elements:
+
+* Function declarations, methods, classes, and arrow functions or function expressions assigned to a `const` or a class property
+* `test()` and `it()` calls, with the tag on the call
+* `it()` calls inside a `describe()` block, with the tag on either the `it()` or the `describe()`
+
+The tool scans `.ts` and `.tsx` files.
+It ignores `.js` and `.jsx` files.
+
+== Generate annotations.yml
+
+Run the `tags` subcommand with the directories to scan:
+
+[source,bash]
+----
+npx reqstool-typescript-tags tags --inputs src,tests --output docs/reqstool/annotations.yml
+----
+
+Separate directories with commas, without spaces.
+The command writes the file and prints nothing:
+
+[source,yaml]
+----
+requirement_annotations:
+  implementations:
+    REQ_001:
+      - elementKind: METHOD
+        fullyQualifiedName: greeting.greet
+  tests:
+    SVC_001:
+      - elementKind: METHOD
+        fullyQualifiedName: greeting.greet_returns_greeting
+----
+
+The fully qualified name is the file path relative to the scanned directory, without the `.ts`, `.tsx`, `.test.ts` or `.spec.ts` suffix and with `/` replaced by `.`, followed by the name of the element.
+For a `test()` or `it()` call, the name is the test title with every run of characters other than letters and digits replaced by `_`.
+For an `it()` inside a `describe()`, the name is the `describe()` title, `_`, and the `it()` title.
+
+Add the command as an npm script to run it with your build:
 
 [source,json]
 ----
 {
   "scripts": {
-    "reqstool": "reqstool-typescript-tags --inputs tests,src --output docs/reqstool/annotations.yml"
+    "reqstool:tags": "reqstool-typescript-tags tags --inputs src,tests --output docs/reqstool/annotations.yml"
   }
 }
 ----
 
-=== Running
+== Match test results to tags
+
+reqstool matches a JUnit test case to a tag when the `classname` of the test case equals the fully qualified name prefix, for example `greeting`.
+Vitest writes the file path as the `classname` unless you set `classnameTemplate`.
+Configure the `junit` reporter in `vitest.config.ts` so that the `classname` has the same form as the prefix:
+
+[source,typescript]
+----
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+    test: {
+        reporters: [
+            'default',
+            [
+                'junit',
+                {
+                    outputFile: 'build/test-results/junit.xml',
+                    classnameTemplate: ({ filename }) =>
+                        filename
+                            .replace(/^(src|tests)\//, '')
+                            .replace(/\.(test|spec)\.tsx?$|\.tsx?$/, '')
+                            .replace(/[\\/]/g, '.'),
+                },
+            ],
+        ],
+    },
+})
+----
+
+The `^(src|tests)\/` pattern removes the scanned directory.
+Adjust it to the directories you pass to `--inputs`.
+
+Run the tests:
 
 [source,bash]
 ----
-npm run reqstool
+npx vitest run
 ----
 
-Or invoke directly:
+== Point reqstool at the files
+
+The annotations and the test results live outside `docs/reqstool`, so add a `reqstool_config.yml` next to the dataset.
+Paths are relative to the directory that you pass to `reqstool` with `-p`.
+
+[source,yaml]
+----
+language: typescript
+build: npm
+resources:
+  requirements: requirements.yml
+  software_verification_cases: software_verification_cases.yml
+  annotations: annotations.yml
+  test_results:
+    - ../../build/test-results/*.xml
+----
+
+See xref:reqstool::files-and-directories.adoc[Files and directories] for the other keys.
+
+== Check the status
 
 [source,bash]
 ----
-npx reqstool-typescript-tags --inputs src,tests --output docs/reqstool/annotations.yml
+reqstool status local -p docs/reqstool
 ----
+
+[source,text]
+----
+Requirements status · my-app
+
+COMPLETE (1)
+  REQ_001             my-app
+
+INCOMPLETE (0)
+1/1 complete · 0 incomplete · PASS
+----
+
+If a requirement shows `automated test missing`, the JUnit `classname` does not match the fully qualified name.
+Compare the `classname` in `build/test-results/junit.xml` with the names in `annotations.yml`.
+
+== Build a dataset package
+
+The `package` subcommand assembles the dataset, the annotations and the test results into a directory that you can publish to npm.
+It reads its defaults from the `reqstool` key in `package.json`.
+See xref:configuration.adoc[Configuration] for the keys.
+
+[source,json]
+----
+{
+  "name": "my-app",
+  "version": "1.0.0",
+  "reqstool": {
+    "sources": ["src", "tests"],
+    "dataset_directory": "docs/reqstool",
+    "output_directory": "build/reqstool-package",
+    "test_results": ["build/test-results/**/*.xml"],
+    "build_tool": "npm"
+  }
+}
+----
+
+[source,bash]
+----
+npx reqstool-typescript-tags package
+----
+
+The command writes this directory:
+
+[source,text]
+----
+build/reqstool-package/
+├── annotations.yml
+├── package.json
+├── reqstool_config.yml
+├── requirements.yml
+├── software_verification_cases.yml
+└── test_results/
+    └── build/
+        └── test-results/
+            └── junit.xml
+----
+
+The generated `package.json` is named `<name>-reqstool`, for example `my-app-reqstool`, and has the version of your `package.json`.
+The directory is complete: `reqstool status local -p build/reqstool-package` reads it directly.
+
+To publish it, run `npm publish` in the output directory.
