@@ -1,34 +1,147 @@
-== Configuration
+= Configuration
+:description: Reference for the reqstool-typescript-tags subcommands, their options and the reqstool key in package.json.
 
-The tool is configured via CLI options. A typical setup uses an npm script in `package.json`:
+The tool has two subcommands: `tags` and `package`.
+Pass several values to an option as one comma-separated list without spaces.
 
-=== Complete Configuration Example
+== tags
+
+Scans source files for `@Requirements` and `@SVCs` JSDoc tags and writes `annotations.yml`.
+
+[cols="2,1,2,4"]
+|===
+| Option | Type | Default | Description
+
+| `-i, --inputs <paths>`
+| list
+| none, required
+| Directories to scan for `.ts` and `.tsx` files. The command exits with an error when you omit it.
+
+| `-o, --output <file>`
+| path
+| `annotations.yml`
+| File to write. The command creates missing parent directories.
+|===
+
+== package
+
+Assembles the dataset, the annotations and the test results into an output directory that is a publishable npm package.
+Each option overrides the matching key of the `reqstool` object in `package.json`.
+
+[cols="2,1,2,4"]
+|===
+| Option | Type | Default | Description
+
+| `-i, --inputs <paths>`
+| list
+| `sources` in `package.json`, otherwise none
+| Directories to scan for tags. The command exits with an error when neither the option nor `sources` is set.
+
+| `-d, --dataset <dir>`
+| path
+| `dataset_directory` in `package.json`, otherwise `docs/reqstool`
+| Directory with `requirements.yml`. The command also copies `software_verification_cases.yml` and `manual_verification_results.yml` when they exist.
+
+| `-r, --test-results <globs>`
+| list
+| `test_results` in `package.json`, otherwise none
+| Glob patterns for JUnit XML files, relative to the working directory. The command copies the matches to `test_results/` in the output directory and keeps their relative paths.
+
+| `-o, --output <dir>`
+| path
+| `output_directory` in `package.json`, otherwise `build/reqstool-package`
+| Directory to write. The command removes it when the assembly fails.
+
+| `-b, --build-tool <tool>`
+| `npm`, `yarn`, `pnpm` or `bun`
+| `build_tool` in `package.json`, otherwise `npm`
+| Value of `build` in the generated `reqstool_config.yml`. Any other value falls back to `npm`.
+
+| `-n, --name <string>`
+| string
+| `<name>-reqstool`, where `<name>` is the `name` in `package.json`
+| Name of the generated package.
+
+| `-v, --pkg-version <string>`
+| string
+| `version` in `package.json`
+| Version of the generated package.
+|===
+
+The command reads `package.json` from the working directory.
+Without one, the name defaults to `unnamed-reqstool` and the version to `0.0.0`.
+
+== The reqstool key in package.json
 
 [source,json]
 ----
 {
-  "scripts": {
-    "reqstool": "reqstool-typescript-tags --inputs tests,src --output docs/reqstool/annotations.yml"
+  "reqstool": {
+    "sources": ["src", "tests"],
+    "dataset_directory": "docs/reqstool",
+    "output_directory": "build/reqstool-package",
+    "test_results": ["build/test-results/**/*.xml"],
+    "build_tool": "npm"
   }
 }
 ----
 
-=== Configuration Parameters
+[cols="2,1,2,4"]
+|===
+| Key | Type | Default | Description
 
-==== --inputs
+| `sources`
+| list of strings
+| none
+| Directories to scan. Required unless you pass `--inputs`.
 
-Comma-separated list of directories to scan for annotation tags.
+| `dataset_directory`
+| string
+| `docs/reqstool`
+| Directory with the dataset files.
 
-[source,bash]
-----
---inputs src,tests
-----
+| `output_directory`
+| string
+| `build/reqstool-package`
+| Directory to write.
 
-==== --output
+| `test_results`
+| list of strings
+| none
+| Glob patterns for JUnit XML files. Without it, the package has no test results.
 
-Output path for the generated `annotations.yml` file.
+| `build_tool`
+| string
+| `npm`
+| One of `npm`, `yarn`, `pnpm` or `bun`.
+|===
 
-[source,bash]
-----
---output docs/reqstool/annotations.yml
-----
+The `tags` subcommand does not read this key.
+
+== Output of package
+
+[cols="2,4"]
+|===
+| File | Content
+
+| `annotations.yml`
+| The annotations from the scanned directories.
+
+| `requirements.yml`
+| A copy of the dataset file. Mandatory.
+
+| `software_verification_cases.yml`
+| A copy of the dataset file, when it exists.
+
+| `manual_verification_results.yml`
+| A copy of the dataset file, when it exists.
+
+| `test_results/`
+| The matched JUnit XML files, when `test_results` matches at least one file. The command skips matches outside the project directory.
+
+| `reqstool_config.yml`
+| Generated. Sets `language: typescript`, the build tool and the paths of the files above.
+
+| `package.json`
+| Generated. Contains `name`, `version` and `files: ["*"]`.
+|===

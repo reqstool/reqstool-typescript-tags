@@ -1,0 +1,33 @@
+= Installation
+:description: Install reqstool-typescript-tags from npm and check that the CLI runs.
+
+== Install the package
+
+Install the package as a dev dependency:
+
+[source,bash]
+----
+npm install --save-dev @reqstool/reqstool-typescript-tags
+----
+
+The package provides the `reqstool-typescript-tags` command.
+Run it with `npx`, or from an npm script.
+
+== Check the installation
+
+[source,bash]
+----
+npx reqstool-typescript-tags --help
+----
+
+The output lists the two subcommands, `tags` and `package`.
+
+== Install the reqstool client
+
+The client reads the generated files and reports the status of your requirements.
+See xref:reqstool-client::installation.adoc[reqstool client installation].
+
+[source,bash]
+----
+pipx install reqstool
+----
